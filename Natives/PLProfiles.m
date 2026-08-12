@@ -1,5 +1,6 @@
 #import "LauncherPreferences.h"
 #import "PLProfiles.h"
+#import "ios_uikit_bridge.h"
 #import "utils.h"
 
 static PLProfiles* current;
@@ -90,7 +91,11 @@ static PLProfiles* current;
 }
 
 - (void)save {
-    saveJSONToFile(self.profileDict, self.profilePath);
+    NSError *error = saveJSONToFile(self.profileDict, self.profilePath);
+    if (error != nil) {
+        NSLog(@"[PLProfiles] Failed to save %@: %@", self.profilePath, error);
+        showDialog(localize(@"Error", nil), error.localizedDescription);
+    }
 }
 
 @end

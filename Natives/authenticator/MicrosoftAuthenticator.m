@@ -107,7 +107,13 @@ typedef void(^XSTSCallback)(NSString *xsts, NSString *uhs);
             callback(error, NO);
             return;
         }
-        NSDictionary *errorDict = [NSJSONSerialization JSONObjectWithData:errorData options:kNilOptions error:nil];
+        NSError *parseError = nil;
+        NSDictionary *errorDict = [NSJSONSerialization JSONObjectWithData:errorData options:kNilOptions error:&parseError];
+        if (errorDict == nil) {
+            NSLog(@"[MicrosoftAuthenticator] Failed to parse XSTS error response: %@", parseError);
+            callback(error, NO);
+            return;
+        }
         switch ((int)([errorDict[@"XErr"] longValue]-2148916230l)) {
             case 3:
                 errorString = @"login.msa.error.xsts.noxboxacc";
@@ -191,7 +197,17 @@ typedef void(^XSTSCallback)(NSString *xsts, NSString *uhs);
         callback(nil, [self saveChanges]);
     } failure:^(NSURLSessionDataTask *task, NSError *error) {
         NSData *errorData = error.userInfo[AFNetworkingOperationFailingURLResponseDataErrorKey];
-        NSDictionary *errorDict = [NSJSONSerialization JSONObjectWithData: errorData options:kNilOptions error:nil];
+        if (errorData == nil) {
+            callback(error, NO);
+            return;
+        }
+        NSError *parseError = nil;
+        NSDictionary *errorDict = [NSJSONSerialization JSONObjectWithData:errorData options:kNilOptions error:&parseError];
+        if (errorDict == nil) {
+            NSLog(@"[MicrosoftAuthenticator] Failed to parse profile error response: %@", parseError);
+            callback(error, NO);
+            return;
+        }
         if ([errorDict[@"error"] isEqualToString:@"NOT_FOUND"]) {
             // If there is no profile, use the Xbox gamertag as username with Demo mode
             self.authData[@"profileId"] = @"00000000-0000-0000-0000-000000000000";
@@ -254,22 +270,29 @@ typedef void(^XSTSCallback)(NSString *xsts, NSString *uhs);
 }
 
 + (NSDictionary *)tokenDataOfProfile:(NSString *)profile {
+    if (profile == nil) {
+        NSDebugLog(@"[MicrosoftAuthenticator] No profile to read token data of");
+        return nil;
+    }
     NSDictionary *dict = [MicrosoftAuthenticator keychainQueryForKey:profile extraInfo:@{
         (id)kSecMatchLimit: (id)kSecMatchLimitOne,
         (id)kSecReturnData: (id)kCFBooleanTrue
     }];
     CFTypeRef resultData = nil;
     OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)dict, &resultData);
-    if (status == errSecSuccess) {
-        NSError *error = nil;
-        NSDictionary *result = [NSKeyedUnarchiver unarchivedObjectOfClasses:@[NSDictionary.class, NSString.class] fromData:(__bridge NSData *)resultData error:nil];
-        if (error) {
-            NSDebugLog(@"[MicrosoftAuthenticator] Failed to unarchive token data: %@", error);
-        }
-        return result;
-    } else {
+    if (status == errSecItemNotFound) {
+        NSDebugLog(@"[MicrosoftAuthenticator] No token data stored for %@", profile);
+        return nil;
+    } else if (status != errSecSuccess) {
+        NSLog(@"[MicrosoftAuthenticator] Failed to read token data from keychain: OSStatus %d", (int)status);
         return nil;
     }
+    NSError *error = nil;
+    NSDictionary *result = [NSKeyedUnarchiver unarchivedObjectOfClasses:@[NSDictionary.class, NSString.class] fromData:(__bridge NSData *)resultData error:&error];
+    if (result == nil) {
+        NSLog(@"[MicrosoftAuthenticator] Failed to unarchive token data: %@", error);
+    }
+    return result;
 }
 
 + (void)clearTokenDataOfProfile:(NSString *)profile {
@@ -282,17 +305,31 @@ typedef void(^XSTSCallback)(NSString *xsts, NSString *uhs);
         NSDebugLog(@"[MicrosoftAuthenticator] BUG: nil accessToken:%d, refreshToken:%d", !accessToken, !refreshToken);
         return NO;
     }
+    NSString *profile = self.authData[@"xuid"];
+    if (profile == nil) {
+        NSLog(@"[MicrosoftAuthenticator] BUG: no xuid to store account tokens for");
+        return NO;
+    }
+    NSError *error = nil;
     NSData *data = [NSKeyedArchiver archivedDataWithRootObject:@{
         @"accessToken": accessToken,
         @"refreshToken": refreshToken,
-    } requiringSecureCoding:YES error:nil];
-    NSDictionary *dict = [MicrosoftAuthenticator keychainQueryForKey:self.authData[@"xuid"] extraInfo:@{
+    } requiringSecureCoding:YES error:&error];
+    if (data == nil) {
+        NSLog(@"[MicrosoftAuthenticator] Failed to archive account tokens: %@", error);
+        return NO;
+    }
+    NSDictionary *dict = [MicrosoftAuthenticator keychainQueryForKey:profile extraInfo:@{
         (id)kSecAttrAccessible: (id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
         (id)kSecValueData: data
     }];
     SecItemDelete((__bridge CFDictionaryRef)dict);
     OSStatus status = SecItemAdd((__bridge CFDictionaryRef)dict, NULL);
-    return status == errSecSuccess;
+    if (status != errSecSuccess) {
+        NSLog(@"[MicrosoftAuthenticator] Failed to save account tokens to keychain: OSStatus %d", (int)status);
+        return NO;
+    }
+    return YES;
 }
 
 - (NSDictionary *)tokenData {

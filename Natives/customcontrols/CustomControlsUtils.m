@@ -219,8 +219,12 @@ void generateAndSaveDefaultControl() {
     // New layout is expected to be placed in the app bundle. If not found, use fallback layout
     NSString *builtinPath = [NSBundle.mainBundle pathForResource:@"default" ofType:@"json"];
     if (builtinPath) {
-        [NSFileManager.defaultManager copyItemAtPath:builtinPath toPath:defaultPath error:nil];
-        return;
+        NSError *error = nil;
+        if ([NSFileManager.defaultManager copyItemAtPath:builtinPath toPath:defaultPath error:&error]) {
+            return;
+        }
+        // Fall through and generate a layout instead of shipping without controls
+        NSLog(@"[CustomControls] Failed to copy the built-in control layout: %@", error);
     }
 
     // Generate a v2.7 control
@@ -346,7 +350,10 @@ void generateAndSaveDefaultControl() {
     )];
     NSOutputStream *os = [[NSOutputStream alloc] initToFileAtPath:defaultPath append:NO];
     [os open];
-    [NSJSONSerialization writeJSONObject:dict toStream:os options:NSJSONWritingPrettyPrinted error:nil];
+    NSError *writeError = nil;
+    if ([NSJSONSerialization writeJSONObject:dict toStream:os options:NSJSONWritingPrettyPrinted error:&writeError] == 0) {
+        NSLog(@"[CustomControls] Failed to write the default control layout to %@: %@", defaultPath, writeError);
+    }
     [os close];
 
 /*
@@ -418,7 +425,10 @@ void generateAndSaveDefaultControlForGamepad() {
     
     NSOutputStream *os = [[NSOutputStream alloc] initToFileAtPath:gamepadPath append:NO];
     [os open];
-    [NSJSONSerialization writeJSONObject:dict toStream:os options:NSJSONWritingPrettyPrinted error:nil];
+    NSError *writeError = nil;
+    if ([NSJSONSerialization writeJSONObject:dict toStream:os options:NSJSONWritingPrettyPrinted error:&writeError] == 0) {
+        NSLog(@"[CustomControls] Failed to write the default gamepad layout to %@: %@", gamepadPath, writeError);
+    }
     [os close];
 }
 

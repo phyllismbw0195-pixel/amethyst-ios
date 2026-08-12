@@ -55,15 +55,21 @@ static BaseAuthenticator *current = nil;
 }
 
 - (BOOL)saveChanges {
-    NSError *error;
+    NSError *error = nil;
 
     [self.authData removeObjectForKey:@"input"];
 
     NSString *newPath = [NSString stringWithFormat:@"%s/accounts/%@.json", getenv("POJAV_HOME"), self.authData[@"username"]];
     if (self.authData[@"oldusername"] != nil && ![self.authData[@"username"] isEqualToString:self.authData[@"oldusername"]]) {
         NSString *oldPath = [NSString stringWithFormat:@"%s/accounts/%@.json", getenv("POJAV_HOME"), self.authData[@"oldusername"]];
-        [NSFileManager.defaultManager moveItemAtPath:oldPath toPath:newPath error:&error];
-        // handle error?
+        if (![NSFileManager.defaultManager moveItemAtPath:oldPath toPath:newPath error:&error]
+        && error.code != NSFileNoSuchFileError) {
+            // The account file could not be renamed, saving would leave a stale duplicate behind
+            NSLog(@"[BaseAuthenticator] Failed to rename %@ to %@: %@", oldPath, newPath, error);
+            showDialog(localize(@"Error", nil), error.localizedDescription);
+            return NO;
+        }
+        error = nil;
     }
 
     [self.authData removeObjectForKey:@"oldusername"];

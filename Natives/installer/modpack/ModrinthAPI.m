@@ -75,16 +75,22 @@
 }
 
 - (void)downloader:(MinecraftResourceDownloadTask *)downloader submitDownloadTasksFromPackage:(NSString *)packagePath toPath:(NSString *)destPath {
-    NSError *error;
+    NSError *error = nil;
     UZKArchive *archive = [[UZKArchive alloc] initWithPath:packagePath error:&error];
-    if (error) {
+    if (!archive) {
         [downloader finishDownloadWithErrorString:[NSString stringWithFormat:@"Failed to open modpack package: %@", error.localizedDescription]];
         return;
     }
 
     NSData *indexData = [archive extractDataFromFile:@"modrinth.index.json" error:&error];
+    if (!indexData) {
+        [downloader finishDownloadWithErrorString:[NSString stringWithFormat:@"Failed to read modrinth.index.json: %@", error.localizedDescription]];
+        return;
+    }
+
+    error = nil;
     NSDictionary* indexDict = [NSJSONSerialization JSONObjectWithData:indexData options:kNilOptions error:&error];
-    if (error) {
+    if (!indexDict) {
         [downloader finishDownloadWithErrorString:[NSString stringWithFormat:@"Failed to parse modrinth.index.json: %@", error.localizedDescription]];
         return;
     }
@@ -112,20 +118,23 @@
         }
     }
 
-    [ModpackUtils archive:archive extractDirectory:@"overrides" toPath:destPath error:&error];
-    if (error) {
+    error = nil;
+    if (![ModpackUtils archive:archive extractDirectory:@"overrides" toPath:destPath error:&error]) {
         [downloader finishDownloadWithErrorString:[NSString stringWithFormat:@"Failed to extract overrides from modpack package: %@", error.localizedDescription]];
         return;
     }
 
-    [ModpackUtils archive:archive extractDirectory:@"client-overrides" toPath:destPath error:&error];
-    if (error) {
+    error = nil;
+    if (![ModpackUtils archive:archive extractDirectory:@"client-overrides" toPath:destPath error:&error]) {
         [downloader finishDownloadWithErrorString:[NSString stringWithFormat:@"Failed to extract client-overrides from modpack package: %@", error.localizedDescription]];
         return;
     }
 
     // Delete package cache
-    [NSFileManager.defaultManager removeItemAtPath:packagePath error:nil];
+    error = nil;
+    if (![NSFileManager.defaultManager removeItemAtPath:packagePath error:&error]) {
+        NSLog(@"[ModpackDL] Failed to delete package cache %@: %@", packagePath, error);
+    }
 
     // Download dependency client json (if available)
     NSDictionary<NSString *, NSString *> *depInfo = [ModpackUtils infoForDependencies:indexDict[@"dependencies"]];

@@ -126,7 +126,12 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
                     return 1;
                 }
             }
-            [NSFileManager.defaultManager copyItemAtPath:inBundleScriptPath toPath:[NSString stringWithFormat:@"%s/UniversalJIT26.js", getenv("POJAV_HOME")] error:nil];
+            NSError *copyError = nil;
+            NSString *scriptDest = [NSString stringWithFormat:@"%s/UniversalJIT26.js", getenv("POJAV_HOME")];
+            if (![NSFileManager.defaultManager copyItemAtPath:inBundleScriptPath toPath:scriptDest error:&copyError]
+            && copyError.code != NSFileWriteFileExistsError) {
+                NSLog(@"[JavaLauncher] Failed to export the Universal JIT script to %@: %@", scriptDest, copyError);
+            }
             showDialog(localize(@"Error", nil), @"Support for legacy script has been removed. Please switch to Universal JIT script. To import it, long-press on Amethyst when enabling JIT in StikDebug and tap \"Assign Script\", then go to Amethyst's Documents directory and pick it. (on sideloaded StikDebug, the builtin script is named Amethyst-MeloNX.js)");
             [PLLogOutputView handleExitCode:1];
             return 1;
@@ -196,10 +201,12 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         // Copy libawt_xawt.dylib
         NSString *dest = [NSString stringWithFormat:@"%@/lib/libawt_xawt.dylib", javaHome];
         NSString *source = [NSString stringWithFormat:@"%@/Frameworks/libawt_xawt.dylib", NSBundle.mainBundle.bundlePath];
-        NSError *error;
-        [fm removeItemAtPath:dest error:nil];
-        [fm copyItemAtPath:source toPath:dest error:&error];
-        if (error) {
+        NSError *error = nil;
+        if (![fm removeItemAtPath:dest error:&error] && error.code != NSFileNoSuchFileError) {
+            NSLog(@"[JavaLauncher] Remove old libawt_xawt.dylib failed: %@", error.localizedDescription);
+        }
+        error = nil;
+        if (![fm copyItemAtPath:source toPath:dest error:&error]) {
             NSLog(@"[JavaLauncher] Copy libawt_xawt.dylib failed: %@", error.localizedDescription);
         }
     }
@@ -333,7 +340,11 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     // Add Caciocavallo bootclasspath
     NSString *cacio_classpath = [NSString stringWithFormat:@"-Xbootclasspath/%s", isJava8 ? "p" : "a"];
     NSString *cacio_libs_path = [NSString stringWithFormat:@"%@/libs_caciocavallo%s", NSBundle.mainBundle.bundlePath, isJava8 ? "" : "17"];
-    NSArray *files = [fm contentsOfDirectoryAtPath:cacio_libs_path error:nil];
+    NSError *cacioError = nil;
+    NSArray *files = [fm contentsOfDirectoryAtPath:cacio_libs_path error:&cacioError];
+    if (files == nil) {
+        NSLog(@"[JavaLauncher] Failed to list %@: %@", cacio_libs_path, cacioError);
+    }
     for(NSString *file in files) {
         if ([file hasSuffix:@".jar"]) {
             cacio_classpath = [NSString stringWithFormat:@"%@:%@/%@", cacio_classpath, cacio_libs_path, file];

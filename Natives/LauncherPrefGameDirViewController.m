@@ -43,8 +43,19 @@
     setPrefObject(@"general.game_directory", name);
     NSString *multidirPath = [NSString stringWithFormat:@"%s/instances/%@", getenv("POJAV_HOME"), name];
     NSString *lasmPath = @(getenv("POJAV_GAME_DIR"));
-    [NSFileManager.defaultManager removeItemAtPath:lasmPath error:nil];
-    [NSFileManager.defaultManager createSymbolicLinkAtPath:lasmPath withDestinationPath:multidirPath error:nil];
+    NSError *error = nil;
+    if (![NSFileManager.defaultManager removeItemAtPath:lasmPath error:&error]
+    && error.code != NSFileNoSuchFileError) {
+        NSLog(@"[GameDir] Failed to remove %@: %@", lasmPath, error);
+        showDialog(localize(@"Error", nil), error.localizedDescription);
+        return;
+    }
+    error = nil;
+    if (![NSFileManager.defaultManager createSymbolicLinkAtPath:lasmPath withDestinationPath:multidirPath error:&error]) {
+        NSLog(@"[GameDir] Failed to link %@ to %@: %@", lasmPath, multidirPath, error);
+        showDialog(localize(@"Error", nil), error.localizedDescription);
+        return;
+    }
     [NSFileManager.defaultManager changeCurrentDirectoryPath:lasmPath];
     toggleIsolatedPref(NO);
     [self.navigationController performSelector:@selector(reloadProfileList)];
@@ -256,17 +267,18 @@ viewForFooterInSection:(NSInteger)section
         return;
     }
 
-    NSError *error;
+    NSError *error = nil;
+    BOOL succeeded;
 
     NSString *dest = [NSString stringWithFormat:@"%s/instances/%@", getenv("POJAV_HOME"), sender.text];
     if (isFooterView) {
-        [NSFileManager.defaultManager createDirectoryAtPath:dest withIntermediateDirectories:NO attributes:nil error:&error];
+        succeeded = [NSFileManager.defaultManager createDirectoryAtPath:dest withIntermediateDirectories:NO attributes:nil error:&error];
     } else {
         NSString *source = [NSString stringWithFormat:@"%s/instances/%@", getenv("POJAV_HOME"), sender.placeholder];
-        [NSFileManager.defaultManager moveItemAtPath:source toPath:dest error:&error];
+        succeeded = [NSFileManager.defaultManager moveItemAtPath:source toPath:dest error:&error];
     }
 
-    if (error == nil) {
+    if (succeeded) {
         [self changeSelectionTo:sender.text];
         if (isFooterView) {
             NSIndexPath *indexPath = [NSIndexPath indexPathForRow:self.array.count inSection:0];

@@ -1,4 +1,6 @@
 #import "FileListViewController.h"
+#import "ios_uikit_bridge.h"
+#import "utils.h"
 
 @interface FileListViewController () {
 }
@@ -20,7 +22,11 @@
 
     // List files
     NSFileManager *fm = [NSFileManager defaultManager];
-    NSArray *files = [fm contentsOfDirectoryAtPath:self.listPath error:nil];
+    NSError *error = nil;
+    NSArray *files = [fm contentsOfDirectoryAtPath:self.listPath error:&error];
+    if (files == nil) {
+        NSLog(@"[FileList] Failed to list %@: %@", self.listPath, error);
+    }
     for(NSString *file in files) {
         NSString *path = [self.listPath stringByAppendingPathComponent:file];
         BOOL isDir = NO;
@@ -64,7 +70,12 @@
         if (self.whenDelete != nil) {
             self.whenDelete(path);
         }
-        [fm removeItemAtPath:path error:nil];
+        NSError *error = nil;
+        if (![fm removeItemAtPath:path error:&error] && error.code != NSFileNoSuchFileError) {
+            NSLog(@"[FileList] Failed to delete %@: %@", path, error);
+            showDialog(localize(@"Error", nil), error.localizedDescription);
+            return;
+        }
         [self.fileList removeObjectAtIndex:indexPath.row];
         [tableView deleteRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationFade];
     }
