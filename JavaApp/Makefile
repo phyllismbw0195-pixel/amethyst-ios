@@ -1,6 +1,7 @@
 # Prerequisite variables
 SOURCEDIR := src
 OUTPUTDIR := build
+TESTDIR   := test
 
 SOURCES := $(shell find $(SOURCEDIR) -type f -name '*.java')
 CLASSES := $(SOURCES:$(SOURCEDIR)/%.java=$(OUTPUTDIR)/%.class)
@@ -52,8 +53,43 @@ $(OUTPUTDIR)/patchjna_agent.jar: $(CLASSES)
 	@echo "Creating $@"
 	@$(BOOTJDK)/jar -cfm $@ $(SOURCEDIR)/patchjna_agent.txt -C $(basename $@) .
 
+# Unit tests
+# They run on the host JDK (any version >= 8) instead of the iOS boot JDK,
+# and only cover the platform independent parts of the launcher.
+JUNIT_VERSION := 1.10.2
+JUNIT_JAR     := $(OUTPUTDIR)/junit/junit-platform-console-standalone-$(JUNIT_VERSION).jar
+JUNIT_URL     := https://repo1.maven.org/maven2/org/junit/platform/junit-platform-console-standalone/$(JUNIT_VERSION)/junit-platform-console-standalone-$(JUNIT_VERSION).jar
+
+TESTOUTPUT   := $(OUTPUTDIR)/test
+TEST_JAVAC   ?= javac
+TEST_JAVA    ?= java
+TEST_SOURCES := $(shell find $(TESTDIR) -type f -name '*.java')
+TEST_CP      := $(subst $() $(),:,$(wildcard libs/*/*.jar))
+TEST_SP      := $(subst $() $(),:,$(wildcard $(SOURCEDIR)/*/))
+TEST_HOME    := $(abspath $(TESTOUTPUT)/home)
+
+$(JUNIT_JAR):
+	@mkdir -p $(dir $@)
+	@echo "Downloading $(notdir $@)"
+	@curl -sSfL -o $@ $(JUNIT_URL)
+
+test: $(JUNIT_JAR)
+	@set -e
+	@rm -rf $(TESTOUTPUT)
+	@mkdir -p $(TESTOUTPUT)/classes $(TEST_HOME)
+	@echo "Compiling tests"
+	@$(TEST_JAVAC) -nowarn -XDignore.symbol.file \
+		-cp "$(TEST_CP):$(JUNIT_JAR)" -sourcepath "$(TESTDIR):$(TEST_SP)" \
+		-d $(TESTOUTPUT)/classes $(TEST_SOURCES)
+	@echo "Running tests"
+	POJAV_HOME="$(TEST_HOME)" POJAV_GAME_DIR="$(TEST_HOME)/minecraft" BUNDLE_PATH="$(TEST_HOME)/bundle" \
+		$(TEST_JAVA) -jar $(JUNIT_JAR) execute \
+		--class-path "$(TESTOUTPUT)/classes:$(TEST_CP)" \
+		--scan-class-path $(TESTOUTPUT)/classes \
+		--details=tree --disable-banner
+
 clean:
 	rm -rf $(OUTPUTDIR)
 
 .SUFFIXES: .java
-.PHONY: all clean
+.PHONY: all clean test

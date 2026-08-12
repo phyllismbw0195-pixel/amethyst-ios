@@ -74,6 +74,18 @@ Amethyst makes use of **just-in-time compilation**, or JIT, to provide usable sp
 (*) AltServer running on the local network is required.
 (#) Only the first time.
 
+## Running the unit tests
+The platform independent parts of the Java launcher are covered by JUnit tests that run on any host
+JDK 8 or newer, without Xcode or an iOS device:
+```sh
+make -C JavaApp test
+```
+`make test` from the repository root does the same, but it also runs the build prerequisite checks,
+so it only works on a machine that can build the app itself.
+
+The JUnit console launcher is downloaded into `JavaApp/build/junit` on the first run. Override the JDK
+used for the tests with `TEST_JAVAC=/path/to/javac TEST_JAVA=/path/to/java`.
+
 ## Contributors
 Amethyst is amazing, and surprisingly stable, and it wouldn't be this way without the commmunity that helped and contribute to the project! Some notable names:
 
