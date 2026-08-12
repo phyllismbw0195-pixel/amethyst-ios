@@ -20,6 +20,10 @@ static BaseAuthenticator *current = nil;
 }
 
 + (id)loadSavedName:(NSString *)name {
+    if (!isSafePathComponent(name)) {
+        NSLog(@"[Auth] Refusing to load account with invalid name: %@", name);
+        return nil;
+    }
     NSMutableDictionary *authData = parseJSONFromFile([NSString stringWithFormat:@"%s/accounts/%@.json", getenv("POJAV_HOME"), name]);
     if (authData[@"NSErrorObject"] != nil) {
         NSError *error = ((NSError *)authData[@"NSErrorObject"]);
@@ -59,8 +63,13 @@ static BaseAuthenticator *current = nil;
 
     [self.authData removeObjectForKey:@"input"];
 
+    if (!isSafePathComponent(self.authData[@"username"])) {
+        showDialog(localize(@"Error", nil), localize(@"login.error.username.invalid", nil));
+        return NO;
+    }
+
     NSString *newPath = [NSString stringWithFormat:@"%s/accounts/%@.json", getenv("POJAV_HOME"), self.authData[@"username"]];
-    if (self.authData[@"oldusername"] != nil && ![self.authData[@"username"] isEqualToString:self.authData[@"oldusername"]]) {
+    if (isSafePathComponent(self.authData[@"oldusername"]) && ![self.authData[@"username"] isEqualToString:self.authData[@"oldusername"]]) {
         NSString *oldPath = [NSString stringWithFormat:@"%s/accounts/%@.json", getenv("POJAV_HOME"), self.authData[@"oldusername"]];
         [NSFileManager.defaultManager moveItemAtPath:oldPath toPath:newPath error:&error];
         // handle error?

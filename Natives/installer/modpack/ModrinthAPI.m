@@ -1,6 +1,7 @@
 #import "MinecraftResourceDownloadTask.h"
 #import "ModrinthAPI.h"
 #import "PLProfiles.h"
+#import "utils.h"
 
 @implementation ModrinthAPI
 
@@ -99,7 +100,14 @@
 */
         NSString *url = [indexFile[@"downloads"] firstObject];
         NSString *sha = indexFile[@"hashes"][@"sha1"];
-        NSString *path = [destPath stringByAppendingPathComponent:indexFile[@"path"]];
+        NSString *path = safePathInDirectory(destPath, indexFile[@"path"]);
+        if (!path) {
+            [downloader finishDownloadWithErrorString:[NSString stringWithFormat:@"The modpack index contains an invalid file path: %@", indexFile[@"path"]]];
+            return;
+        } else if (!isSecureDownloadURL(url)) {
+            [downloader finishDownloadWithErrorString:[NSString stringWithFormat:@"The modpack index contains an insecure download URL: %@", url]];
+            return;
+        }
         NSUInteger size = [indexFile[@"fileSize"] unsignedLongLongValue];
         NSURLSessionDownloadTask *task = [downloader createDownloadTask:url size:size sha:sha altName:nil toPath:path];
         if (task) {

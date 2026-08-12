@@ -179,8 +179,12 @@
     [controller addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         NSArray *textFields = controller.textFields;
         UITextField *usernameField = textFields[0];
+        NSCharacterSet *invalidChars = [NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"].invertedSet;
         if (usernameField.text.length < 3 || usernameField.text.length > 16) {
             controller.message = localize(@"login.error.username.outOfRange", nil);
+            [self presentViewController:controller animated:YES completion:nil];
+        } else if ([usernameField.text rangeOfCharacterFromSet:invalidChars].location != NSNotFound) {
+            controller.message = localize(@"login.error.username.invalid", nil);
             [self presentViewController:controller animated:YES completion:nil];
         } else {
             id callback = ^(id status, BOOL success) {

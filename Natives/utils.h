@@ -90,6 +90,12 @@ void openLink(UIViewController* sender, NSURL* link);
 void handle_fatal_exit(int code);
 
 NSString* localize(NSString* key, NSString* comment);
+// Whether name can be used as a single path component (no separators, no traversal)
+BOOL isSafePathComponent(NSString *name);
+// Whether url is an absolute https URL, used to reject insecure remote-supplied URLs
+BOOL isSecureDownloadURL(NSString *url);
+// Resolves relativePath inside directory, returning nil if it would escape it
+NSString* safePathInDirectory(NSString *directory, NSString *relativePath);
 NSMutableDictionary* parseJSONFromFile(NSString *path);
 NSError* saveJSONToFile(NSDictionary *dict, NSString *path);
 void customNSLog(const char *file, int lineNumber, const char *functionName, NSString *format, ...);
