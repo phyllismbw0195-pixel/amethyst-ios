@@ -24,14 +24,8 @@
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
     self.tableView.sectionFooterHeight = 50;
 
-    NSString *path = [NSString stringWithFormat:@"%s/instances", getenv("POJAV_HOME")];
-
-    NSFileManager *fm = NSFileManager.defaultManager;
-    NSArray *files = [fm contentsOfDirectoryAtPath:path error:nil];
-    BOOL isDir;
-    for (NSString *file in files) {
-        [fm fileExistsAtPath:path isDirectory:(&isDir)];
-        if (isDir && ![file isEqualToString:@"default"]) {
+    for (NSString *file in listSubdirectoriesAtPath(PLHomePath(@"instances"))) {
+        if (![file isEqualToString:@"default"]) {
             [self.array addObject:file];
         }
     }
@@ -41,8 +35,8 @@
     if (getenv("DEMO_LOCK")) return;
 
     setPrefObject(@"general.game_directory", name);
-    NSString *multidirPath = [NSString stringWithFormat:@"%s/instances/%@", getenv("POJAV_HOME"), name];
-    NSString *lasmPath = @(getenv("POJAV_GAME_DIR"));
+    NSString *multidirPath = PLHomePath([NSString stringWithFormat:@"instances/%@", name]);
+    NSString *lasmPath = PLGameDirPath(nil);
     [NSFileManager.defaultManager removeItemAtPath:lasmPath error:nil];
     [NSFileManager.defaultManager createSymbolicLinkAtPath:lasmPath withDestinationPath:multidirPath error:nil];
     [NSFileManager.defaultManager changeCurrentDirectoryPath:lasmPath];
@@ -81,7 +75,7 @@
     // Calculate the instance size
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
         unsigned long long folderSize = 0;
-        NSString *directory = [NSString stringWithFormat:@"%s/instances/%@", getenv("POJAV_HOME"), self.array[indexPath.row]];
+        NSString *directory = PLHomePath([NSString stringWithFormat:@"instances/%@", self.array[indexPath.row]]);
         [NSFileManager.defaultManager nr_getAllocatedSize:&folderSize ofDirectoryAtURL:[NSURL fileURLWithPath:directory] error:nil];
         dispatch_async(dispatch_get_main_queue(), ^{
             cell.detailTextLabel.text = [NSByteCountFormatter stringFromByteCount:folderSize countStyle:NSByteCountFormatterCountStyleMemory];
@@ -136,7 +130,7 @@ viewForFooterInSection:(NSInteger)section
     NSArray *menuItems;
     NSMutableArray *openItems = [[NSMutableArray alloc] init];
 
-    NSString *directory = [NSString stringWithFormat:@"%s/instances/%@", getenv("POJAV_HOME"), self.array[indexPath.row]];
+    NSString *directory = PLHomePath([NSString stringWithFormat:@"instances/%@", self.array[indexPath.row]]);
     NSDictionary *apps = @{
         @"shareddocuments": @"Files",
         @"filza": @"Filza",
@@ -215,13 +209,9 @@ viewForFooterInSection:(NSInteger)section
 - (void)actionDeleteAtIndexPath:(NSIndexPath *)indexPath
 {
     UITableViewCell *view = [self.tableView cellForRowAtIndexPath:indexPath];
-    NSString *title = localize(@"preference.title.confirm", nil);
     NSString *message = [NSString stringWithFormat:localize(@"preference.title.confirm.delete_game_directory", nil), self.array[indexPath.row]];
-    UIAlertController *confirmAlert = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleActionSheet];
-    confirmAlert.popoverPresentationController.sourceView = view;
-    confirmAlert.popoverPresentationController.sourceRect = view.bounds;
-    UIAlertAction *ok = [UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDestructive handler:^(UIAlertAction * _Nonnull action) {
-        NSString *directory = [NSString stringWithFormat:@"%s/instances/%@", getenv("POJAV_HOME"), self.array[indexPath.row]];
+    showConfirmActionSheet(self, view, localize(@"preference.title.confirm", nil), message, YES, ^{
+        NSString *directory = PLHomePath([NSString stringWithFormat:@"instances/%@", self.array[indexPath.row]]);
         NSError *error;
         if([NSFileManager.defaultManager removeItemAtPath:directory error:&error]) {
             if ([getPrefObject(@"general.game_directory") isEqualToString:self.array[indexPath.row]]) {
@@ -231,13 +221,9 @@ viewForFooterInSection:(NSInteger)section
             [self.array removeObjectAtIndex:indexPath.row];
             [self.tableView deleteRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationAutomatic];
         } else {
-            showDialog(localize(@"Error", nil), error.localizedDescription);
+            showErrorDialog(error);
         }
-    }];
-    UIAlertAction *cancel = [UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil];
-    [confirmAlert addAction:cancel];
-    [confirmAlert addAction:ok];
-    [self presentViewController:confirmAlert animated:YES completion:nil];
+    });
 }
 
 - (void) dismissModalViewController {
@@ -258,11 +244,11 @@ viewForFooterInSection:(NSInteger)section
 
     NSError *error;
 
-    NSString *dest = [NSString stringWithFormat:@"%s/instances/%@", getenv("POJAV_HOME"), sender.text];
+    NSString *dest = PLHomePath([NSString stringWithFormat:@"instances/%@", sender.text]);
     if (isFooterView) {
         [NSFileManager.defaultManager createDirectoryAtPath:dest withIntermediateDirectories:NO attributes:nil error:&error];
     } else {
-        NSString *source = [NSString stringWithFormat:@"%s/instances/%@", getenv("POJAV_HOME"), sender.placeholder];
+        NSString *source = PLHomePath([NSString stringWithFormat:@"instances/%@", sender.placeholder]);
         [NSFileManager.defaultManager moveItemAtPath:source toPath:dest error:&error];
     }
 
@@ -288,7 +274,7 @@ viewForFooterInSection:(NSInteger)section
         if (!isFooterView) {
             sender.text = sender.placeholder;
         }
-        showDialog(localize(@"Error", nil), error.localizedDescription);
+        showErrorDialog(error);
     }
 }
 

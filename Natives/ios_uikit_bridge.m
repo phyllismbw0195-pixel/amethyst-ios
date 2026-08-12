@@ -37,6 +37,62 @@ void showDialog(NSString* title, NSString* message) {
     });
 }
 
+void showErrorDialog(NSError *error) {
+    showDialog(localize(@"Error", nil), error.localizedDescription);
+}
+
+void showConfirmActionSheet(UIViewController *presenter, UIView *sourceView, NSString *title, NSString *message, BOOL destructive, void(^confirmHandler)(void)) {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleActionSheet];
+    alert.popoverPresentationController.sourceView = sourceView;
+    alert.popoverPresentationController.sourceRect = sourceView.bounds;
+    UIAlertAction *cancel = [UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil];
+    UIAlertAction *ok = [UIAlertAction actionWithTitle:localize(@"OK", nil)
+        style:destructive ? UIAlertActionStyleDestructive : UIAlertActionStyleDefault
+        handler:^(UIAlertAction *action) {
+            confirmHandler();
+        }];
+    [alert addAction:cancel];
+    [alert addAction:ok];
+    [presenter presentViewController:alert animated:YES completion:nil];
+}
+
+void showSaveFileDialog(UIViewController *presenter, NSString *currentFileName, NSString *message, void(^saveHandler)(NSString *name), void(^discardHandler)(void)) {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:localize(@"custom_controls.control_menu.save", nil)
+        message:message
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        textField.placeholder = @"Name";
+        textField.text = currentFileName;
+        textField.clearButtonMode = UITextFieldViewModeWhileEditing;
+        textField.borderStyle = UITextBorderStyleRoundedRect;
+    }];
+    __weak UIAlertController *weakAlert = alert;
+    [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        saveHandler(weakAlert.textFields[0].text);
+    }]];
+    if (discardHandler) {
+        [alert addAction:[UIAlertAction actionWithTitle:localize(@"custom_controls.control_menu.discard_changes", nil) style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+            discardHandler();
+        }]];
+    }
+    [alert addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    [presenter presentViewController:alert animated:YES completion:nil];
+}
+
+BOOL writeJSONToFileWithErrorDialog(id json, NSString *path) {
+    NSError *error;
+    NSData *jsonData = [NSJSONSerialization dataWithJSONObject:json options:NSJSONWritingPrettyPrinted error:&error];
+    if (jsonData == nil) {
+        showDialog(localize(@"custom_controls.control_menu.save.error.json", nil), error.localizedDescription);
+        return NO;
+    }
+    if (![jsonData writeToFile:path options:NSDataWritingAtomic error:&error]) {
+        showDialog(localize(@"custom_controls.control_menu.save.error.write", nil), error.localizedDescription);
+        return NO;
+    }
+    return YES;
+}
+
 JNIEXPORT void JNICALL Java_net_kdt_pojavlaunch_uikit_UIKit_showError(JNIEnv* env, jclass clazz, jstring title, jstring message, jboolean exitIfOk) {
     const char *title_c = (*env)->GetStringUTFChars(env, title, 0);
     const char *message_c = (*env)->GetStringUTFChars(env, message, 0);

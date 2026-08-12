@@ -1,4 +1,5 @@
 #import "FileListViewController.h"
+#import "utils.h"
 
 @interface FileListViewController () {
 }
@@ -9,6 +10,27 @@
 
 @implementation FileListViewController
 
++ (void)presentFromViewController:(UIViewController *)presenter
+    listPath:(NSString *)listPath
+    sourceView:(UIView *)sourceView
+    sourceRect:(CGRect)sourceRect
+    delegate:(id<UIPopoverPresentationControllerDelegate>)delegate
+    itemSelected:(void (^)(NSString *name))itemSelected
+{
+    FileListViewController *vc = [FileListViewController new];
+    vc.listPath = listPath;
+    vc.whenItemSelected = itemSelected;
+    vc.modalPresentationStyle = UIModalPresentationPopover;
+    vc.preferredContentSize = CGSizeMake(350, 250);
+
+    UIPopoverPresentationController *popoverController = vc.popoverPresentationController;
+    popoverController.sourceView = sourceView;
+    popoverController.sourceRect = sourceRect;
+    popoverController.permittedArrowDirections = UIPopoverArrowDirectionAny;
+    popoverController.delegate = delegate;
+    [presenter presentViewController:vc animated:YES completion:nil];
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
 
@@ -18,17 +40,7 @@
         [self.fileList removeAllObjects];
     }
 
-    // List files
-    NSFileManager *fm = [NSFileManager defaultManager];
-    NSArray *files = [fm contentsOfDirectoryAtPath:self.listPath error:nil];
-    for(NSString *file in files) {
-        NSString *path = [self.listPath stringByAppendingPathComponent:file];
-        BOOL isDir = NO;
-        [fm fileExistsAtPath:path isDirectory:(&isDir)];
-        if(!isDir && [file hasSuffix:@".json"]) {
-            [self.fileList addObject:[file stringByDeletingPathExtension]];
-        }
-    }
+    [self.fileList addObjectsFromArray:listJSONFilesAtPath(self.listPath, YES)];
 
     [self.tableView setSeparatorStyle:UITableViewCellSeparatorStyleSingleLine];
 }

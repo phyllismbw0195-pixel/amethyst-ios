@@ -54,8 +54,8 @@
     }
     NSArray *rendererKeys = getRendererKeys(YES);
     NSArray *rendererList = getRendererNames(YES);
-    NSArray *touchControlList = [self listFilesAtPath:[NSString stringWithFormat:@"%s/controlmap", getenv("POJAV_HOME")]];
-    NSArray *gamepadControlList = [self listFilesAtPath:[NSString stringWithFormat:@"%s/controlmap/gamepads", getenv("POJAV_HOME")]];
+    NSArray *touchControlList = [self listFilesAtPath:PLHomePath(@"controlmap")];
+    NSArray *gamepadControlList = [self listFilesAtPath:PLHomePath(@"controlmap/gamepads")];
     NSMutableArray *javaList = [getPrefObject(@"java.java_homes") allKeys].mutableCopy;
     [javaList sortUsingSelector:@selector(compare:)];
     javaList[0] = @"(default)";
@@ -201,14 +201,7 @@
 }
 
 - (NSArray *)listFilesAtPath:(NSString *)path {
-    NSMutableArray *files = [NSFileManager.defaultManager contentsOfDirectoryAtPath:path error:nil].mutableCopy;
-    for (int i = 0; i < files.count;) {
-        if ([files[i] hasSuffix:@".json"]) {
-            i++;
-        } else {
-            [files removeObjectAtIndex:i];
-        }
-    }
+    NSMutableArray *files = listJSONFilesAtPath(path, NO);
     [files insertObject:@"(default)" atIndex:0];
     return files;
 }

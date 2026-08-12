@@ -92,6 +92,16 @@ void handle_fatal_exit(int code);
 NSString* localize(NSString* key, NSString* comment);
 NSMutableDictionary* parseJSONFromFile(NSString *path);
 NSError* saveJSONToFile(NSDictionary *dict, NSString *path);
+
+// Paths inside $POJAV_HOME and $POJAV_GAME_DIR
+NSString* PLHomePath(NSString *relativePath);
+NSString* PLGameDirPath(NSString *relativePath);
+NSString* PLVersionManifestPath(NSString *versionId);
+
+// Directory listing helpers
+NSMutableArray<NSString *>* listJSONFilesAtPath(NSString *path, BOOL stripExtension);
+NSMutableArray<NSString *>* listSubdirectoriesAtPath(NSString *path);
+
 void customNSLog(const char *file, int lineNumber, const char *functionName, NSString *format, ...);
 
 static inline CGFloat clamp(CGFloat x, CGFloat lower, CGFloat upper) {

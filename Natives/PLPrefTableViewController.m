@@ -390,19 +390,10 @@
     NSString *key = item[@"key"];
 
     if ([item[@"showConfirmPrompt"] boolValue]) {
-        BOOL destructive = [item[@"destructive"] boolValue];
-        NSString *title = localize(@"preference.title.confirm", nil);
         NSString *message = localize(([NSString stringWithFormat:@"preference.title.confirm.%@", key]), nil);
-        UIAlertController *confirmAlert = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleActionSheet];
-        confirmAlert.popoverPresentationController.sourceView = view;
-        confirmAlert.popoverPresentationController.sourceRect = view.bounds;
-        UIAlertAction *ok = [UIAlertAction actionWithTitle:localize(@"OK", nil) style:destructive?UIAlertActionStyleDestructive:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+        showConfirmActionSheet(self, view, localize(@"preference.title.confirm", nil), message, [item[@"destructive"] boolValue], ^{
             [self tableView:tableView invokeActionAtIndexPath:indexPath];
-        }];
-        UIAlertAction *cancel = [UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil];
-        [confirmAlert addAction:cancel];
-        [confirmAlert addAction:ok];
-        [self presentViewController:confirmAlert animated:YES completion:nil];
+        });
     } else {
         [self tableView:tableView invokeActionAtIndexPath:indexPath];
     }

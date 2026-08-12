@@ -91,7 +91,7 @@
                   [UIApplication.sharedApplication setAlternateIconName:iconName completionHandler:^(NSError * _Nullable error) {
                       if (error == nil) return;
                       NSLog(@"Error in appicon: %@", error);
-                      showDialog(localize(@"Error", nil), error.localizedDescription);
+                      showErrorDialog(error);
                   }];
               },
               @"pickKeys": @[
@@ -131,14 +131,14 @@
               @"icon": @"trash",
               @"type": self.typeButton,
               @"enableCondition": ^BOOL(){
-                  NSString *demoPath = [NSString stringWithFormat:@"%s/.demo", getenv("POJAV_HOME")];
+                  NSString *demoPath = PLHomePath(@".demo");
                   int count = [NSFileManager.defaultManager contentsOfDirectoryAtPath:demoPath error:nil].count;
                   return whenNotInGame() && count > 0;
               },
               @"showConfirmPrompt": @YES,
               @"destructive": @YES,
               @"action": ^void(){
-                  NSString *demoPath = [NSString stringWithFormat:@"%s/.demo", getenv("POJAV_HOME")];
+                  NSString *demoPath = PLHomePath(@".demo");
                   NSError *error;
                   if([NSFileManager.defaultManager removeItemAtPath:demoPath error:&error]) {
                       [NSFileManager.defaultManager createDirectoryAtPath:demoPath
@@ -149,7 +149,7 @@
                       }
                   } else {
                       NSLog(@"Error in erase_demo_data: %@", error);
-                      showDialog(localize(@"Error", nil), error.localizedDescription);
+                      showErrorDialog(error);
                   }
               }
             }
