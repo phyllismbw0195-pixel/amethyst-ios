@@ -240,6 +240,7 @@ help:
 	echo '    make all                            Builds the entire app'
 	echo '    make native                         Builds the native app'
 	echo '    make java                           Builds the Java app'
+	echo '    make test                           Runs the Java unit tests on the host JDK'
 	echo '    make jre                            Downloads/unpacks the iOS JREs'
 	echo '    make assets                         Compiles Assets.xcassets'
 	echo '    make payload                        Makes Payload/AngelAuraAmethyst.app'
@@ -282,6 +283,11 @@ java:
 	echo '[Amethyst v$(VERSION)] java - start'
 	$(MAKE) -C JavaApp -j$(JOBS) BOOTJDK=$(BOOTJDK)
 	echo '[Amethyst v$(VERSION)] java - end'
+
+test:
+	echo '[Amethyst v$(VERSION)] test - start'
+	$(MAKE) -C JavaApp test
+	echo '[Amethyst v$(VERSION)] test - end'
 
 jre: native
 	echo '[Amethyst v$(VERSION)] jre - start'
@@ -435,4 +441,4 @@ clean:
 
 		
 
-.PHONY: all clean check native java jre package dsym deploy help
+.PHONY: all clean check native java jre package dsym deploy help test
