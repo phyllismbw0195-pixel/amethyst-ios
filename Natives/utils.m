@@ -71,27 +71,39 @@ void openLink(UIViewController* sender, NSURL* link) {
     }
 }
 
+// Wraps an error into a dictionary readable by parseJSONFromFile callers
+static NSMutableDictionary* jsonErrorDictionary(NSError *error, NSString *fallbackDescription) {
+    if (error == nil) {
+        error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSPropertyListReadCorruptError
+            userInfo:@{NSLocalizedDescriptionKey: fallbackDescription}];
+    }
+    return @{@"NSErrorObject": error}.mutableCopy;
+}
+
 NSMutableDictionary* parseJSONFromFile(NSString *path) {
-    NSError *error;
+    NSError *error = nil;
 
     NSString *content = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:&error];
     if (content == nil) {
         NSLog(@"[ParseJSON] Error: could not read %@: %@", path, error.localizedDescription);
-        return @{@"NSErrorObject": error}.mutableCopy;
+        return jsonErrorDictionary(error, [NSString stringWithFormat:@"Could not read %@", path]);
     }
 
     NSData* data = [content dataUsingEncoding:NSUTF8StringEncoding];
-    NSMutableDictionary *dict = [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:&error];
-    if (error) {
-        NSLog(@"[ParseJSON] Error: could not parse JSON: %@", error.localizedDescription);
-        return @{@"NSErrorObject": error}.mutableCopy;
+    id object = [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:&error];
+    if (object == nil) {
+        NSLog(@"[ParseJSON] Error: could not parse JSON in %@: %@", path, error.localizedDescription);
+        return jsonErrorDictionary(error, [NSString stringWithFormat:@"Could not parse JSON in %@", path]);
+    } else if (![object isKindOfClass:NSMutableDictionary.class]) {
+        NSLog(@"[ParseJSON] Error: expected a JSON object in %@, got %@", path, [object class]);
+        return jsonErrorDictionary(nil, [NSString stringWithFormat:@"Expected a JSON object in %@", path]);
     }
-    return dict;
+    return object;
 }
 
 NSError* saveJSONToFile(NSDictionary *dict, NSString *path) {
     // TODO: handle rename
-    NSError *error;
+    NSError *error = nil;
     NSData *jsonData = [NSJSONSerialization dataWithJSONObject:dict options:NSJSONWritingPrettyPrinted error:&error];
     if (jsonData == nil) {
         return error;

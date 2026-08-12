@@ -50,8 +50,14 @@
             [self addDownloadTaskToProgress:task size:response.expectedContentLength];
             [self.fileList addObject:name];
         }
-        [NSFileManager.defaultManager createDirectoryAtPath:path.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
-        [NSFileManager.defaultManager removeItemAtPath:path error:nil];
+        NSError *error = nil;
+        if (![NSFileManager.defaultManager createDirectoryAtPath:path.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:&error]) {
+            NSLog(@"[MCDL] Failed to create directory for %@: %@", name, error);
+        }
+        if (![NSFileManager.defaultManager removeItemAtPath:path error:&error]
+        && error.code != NSFileNoSuchFileError) {
+            NSLog(@"[MCDL] Failed to remove existing file %@: %@", name, error);
+        }
         return [NSURL fileURLWithPath:path];
     } completionHandler:^(NSURLResponse * _Nonnull response, NSURL * _Nullable filePath, NSError * _Nullable error) {
         if (self.progress.cancelled) {
@@ -112,10 +118,12 @@
         }
         if (self.metadata[@"inheritsFrom"]) {
             NSMutableDictionary *inheritsFromDict = parseJSONFromFile([NSString stringWithFormat:@"%1$s/versions/%2$@/%2$@.json", getenv("POJAV_GAME_DIR"), self.metadata[@"inheritsFrom"]]);
-            if (inheritsFromDict) {
-                [MinecraftResourceUtils processVersion:self.metadata inheritsFrom:inheritsFromDict];
-                self.metadata = inheritsFromDict;
+            if (inheritsFromDict[@"NSErrorObject"]) {
+                [self finishDownloadWithErrorString:[inheritsFromDict[@"NSErrorObject"] localizedDescription]];
+                return;
             }
+            [MinecraftResourceUtils processVersion:self.metadata inheritsFrom:inheritsFromDict];
+            self.metadata = inheritsFromDict;
         }
         [MinecraftResourceUtils tweakVersionJson:self.metadata];
         success();
@@ -159,7 +167,12 @@
     NSString *sha = url.stringByDeletingLastPathComponent.lastPathComponent;
     NSUInteger size = [assetIndex[@"size"] unsignedLongLongValue];
     NSURLSessionDownloadTask *task = [self createDownloadTask:url size:size sha:sha altName:name toPath:path success:^{
-        self.metadata[@"assetIndexObj"] = parseJSONFromFile(path);
+        NSMutableDictionary *assetIndexObj = parseJSONFromFile(path);
+        if (assetIndexObj[@"NSErrorObject"]) {
+            [self finishDownloadWithErrorString:[assetIndexObj[@"NSErrorObject"] localizedDescription]];
+            return;
+        }
+        self.metadata[@"assetIndexObj"] = assetIndexObj;
         success();
     }];
     [task resume];

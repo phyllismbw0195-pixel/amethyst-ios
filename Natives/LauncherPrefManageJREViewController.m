@@ -97,7 +97,12 @@ static WFWorkflowProgressView* currentProgressView;
     [nav setInteractionEnabled:NO forDownloading:NO];
 
     [url startAccessingSecurityScopedResource];
-    NSUInteger xzSize = [NSFileManager.defaultManager attributesOfItemAtPath:url.path error:nil].fileSize;
+    NSError *attributesError = nil;
+    NSDictionary *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:url.path error:&attributesError];
+    if (attributes == nil) {
+        NSLog(@"[ManageJRE] Failed to read attributes of %@: %@", url.path, attributesError);
+    }
+    NSUInteger xzSize = attributes.fileSize;
 
     NSProgress *totalProgress = [NSProgress progressWithTotalUnitCount:xzSize];
     NSProgress *fileProgress = [NSProgress progressWithTotalUnitCount:0];
@@ -444,7 +449,11 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
 
 - (void)listJREInPath:(NSString *)path markInternal:(BOOL)markInternal {
     NSFileManager *fm = NSFileManager.defaultManager;
-    NSArray *files = [fm contentsOfDirectoryAtPath:path error:nil];
+    NSError *error = nil;
+    NSArray *files = [fm contentsOfDirectoryAtPath:path error:&error];
+    if (files == nil) {
+        NSLog(@"[ManageJRE] Failed to list %@: %@", path, error);
+    }
     BOOL isDir;
     for (NSString *file in files) {
         NSString *rtPath = [path stringByAppendingPathComponent:file];
@@ -519,7 +528,10 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
 // Reference: https://github.com/xz-mirror/xz/blob/master/doc/examples/02_decompress.c
 + (NSString *)extractTarXZ:(NSString *)inPath to:(NSString *)outPath progress:(NSProgress *)progress fileProgress:(NSProgress *)fileProgress fileCallback:(void(^)(NSString* name))fileCallback {
     NSString *installingDir = [outPath stringByAppendingPathComponent:@".installing"];
-    [NSFileManager.defaultManager createDirectoryAtPath:installingDir withIntermediateDirectories:YES attributes:nil error:nil];
+    NSError *setupError = nil;
+    if (![NSFileManager.defaultManager createDirectoryAtPath:installingDir withIntermediateDirectories:YES attributes:nil error:&setupError]) {
+        return setupError.localizedDescription;
+    }
 
     NSInputStream *inFile = [NSInputStream inputStreamWithFileAtPath:inPath];
     [inFile open];

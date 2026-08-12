@@ -116,7 +116,12 @@
         if (xuid) {
             [MicrosoftAuthenticator clearTokenDataOfProfile:xuid];
         }
-        [fm removeItemAtPath:path error:nil];
+        NSError *error = nil;
+        if (![fm removeItemAtPath:path error:&error] && error.code != NSFileNoSuchFileError) {
+            NSLog(@"[AccountList] Failed to delete %@: %@", path, error);
+            showDialog(localize(@"Error", nil), error.localizedDescription);
+            return;
+        }
         [self.accountList removeObjectAtIndex:indexPath.row];
         [tableView deleteRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationFade];
     }

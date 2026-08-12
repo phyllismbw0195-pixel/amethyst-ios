@@ -251,24 +251,33 @@ void init_setupHomeDirectory() {
     setenv("HOME", [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask]
         .lastObject.path.stringByDeletingLastPathComponent.UTF8String, 1);
     NSString *homeDir;
-    NSError *homeError;
+    NSError *homeError = nil;
     
     BOOL isNotSandboxed = [@(getenv("HOME")).lastPathComponent isEqualToString:NSUserName()];
     homeDir = [NSString stringWithFormat:@"%s/Documents%@", getenv("HOME"),
         isNotSandboxed ? @"/AngelAuraAmethyst":@""];
 
-    if (![fm fileExistsAtPath:homeDir] ) {
-        [fm createDirectoryAtPath:homeDir withIntermediateDirectories:NO attributes:nil error:&homeError];
-    }
-    
-    if(homeError != nil) {
+    if (![fm fileExistsAtPath:homeDir]
+    && ![fm createDirectoryAtPath:homeDir withIntermediateDirectories:NO attributes:nil error:&homeError]) {
         // TODO: Persistent storage
+        NSLog(@"[Pre-init] Error: failed to create %@: %@, falling back to the caches directory", homeDir, homeError);
         homeError = nil;
         homeDir = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).lastObject;
-        [fm createDirectoryAtPath:homeDir withIntermediateDirectories:YES attributes:nil error:&homeError];
+        if (![fm createDirectoryAtPath:homeDir withIntermediateDirectories:YES attributes:nil error:&homeError]) {
+            NSLog(@"[Pre-init] Error: failed to create %@: %@", homeDir, homeError);
+            assert(0 && "Failed to create the home directory. Check oslog for more details.");
+        }
     }
-    
-    setenv("POJAV_HOME", realpath(homeDir.UTF8String, NULL), 1);
+
+    char *homeDirReal = realpath(homeDir.fileSystemRepresentation, NULL);
+    if (homeDirReal == NULL) {
+        // Fall back to the unresolved path so we at least have a usable home directory
+        NSLog(@"[Pre-init] Error: failed to resolve %@, using it as-is", homeDir);
+        setenv("POJAV_HOME", homeDir.fileSystemRepresentation, 1);
+        return;
+    }
+    setenv("POJAV_HOME", homeDirReal, 1);
+    free(homeDirReal);
 }
 
 int main(int argc, char *argv[]) {

@@ -253,11 +253,15 @@
 }
 
 - (void)saveGlobalPref {
-    [self.globalPref writeToFile:self.globalPath atomically:YES];
+    if (![self.globalPref writeToFile:self.globalPath atomically:YES]) {
+        NSLog(@"[PLPreferences] Error: failed to save global preferences to %@", self.globalPath);
+    }
 }
 
 - (void)saveInstancePref {
-    [self.instancePref writeToFile:self.instancePath atomically:YES];
+    if (![self.instancePref writeToFile:self.instancePath atomically:YES]) {
+        NSLog(@"[PLPreferences] Error: failed to save instance preferences to %@", self.instancePath);
+    }
 }
 
 @end
