@@ -273,6 +273,10 @@ typedef void(^CreateView)(UITableViewCell *, NSString *, NSDictionary *);
         NSArray *textFields = controller.textFields;
         UITextField *field = textFields[0];
         NSError *error;
+        if (!isSafePathComponent(field.text)) {
+            showDialog(localize(@"custom_controls.control_menu.save.error.write", nil), localize(@"custom_controls.control_menu.save.error.name", nil));
+            return;
+        }
         NSData *jsonData = [NSJSONSerialization dataWithJSONObject:self.currentMappings options:NSJSONWritingPrettyPrinted error:&error];
         if (jsonData == nil) {
             showDialog(localize(@"custom_controls.control_menu.save.error.json", nil), error.localizedDescription);

@@ -1,16 +1,27 @@
 #import "installer/FabricUtils.h"
 #import "ModpackUtils.h"
+#import "utils.h"
 
 @implementation ModpackUtils
 
 + (void)archive:(UZKArchive *)archive extractDirectory:(NSString *)dir toPath:(NSString *)path error:(NSError *__autoreleasing*)error {
     [archive performOnFilesInArchive:^(UZKFileInfo *fileInfo, BOOL *stop) {
-        if (![fileInfo.filename hasPrefix:dir] ||
-            fileInfo.filename.length <= dir.length) {
+        if (![fileInfo.filename hasPrefix:[dir stringByAppendingString:@"/"]] ||
+            fileInfo.filename.length <= dir.length + 1) {
             return;
         }
         NSString *fileName = [fileInfo.filename substringFromIndex:dir.length+1];
-        NSString *destItemPath = [path stringByAppendingPathComponent:fileName];
+        NSString *destItemPath = safePathInDirectory(path, fileName);
+        if (!destItemPath) {
+            NSLog(@"[ModpackDL] Rejected entry escaping the destination directory: %@", fileInfo.filename);
+            *stop = YES;
+            if (error) {
+                *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileWriteInvalidFileNameError userInfo:@{
+                    NSLocalizedDescriptionKey: [NSString stringWithFormat:@"The package contains an invalid file path: %@", fileInfo.filename]
+                }];
+            }
+            return;
+        }
         NSString *destDirPath = fileInfo.isDirectory ? destItemPath : destItemPath.stringByDeletingLastPathComponent;
         BOOL createdDir = [NSFileManager.defaultManager createDirectoryAtPath:destDirPath
             withIntermediateDirectories:YES

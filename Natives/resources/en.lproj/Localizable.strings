@@ -57,6 +57,7 @@
 "custom_controls.control_menu.save" = "Save";
 "custom_controls.control_menu.save.error.json" = "JSON error";
 "custom_controls.control_menu.save.error.write" = "Error saving file";
+"custom_controls.control_menu.save.error.name" = "Invalid file name";
 "custom_controls.control_menu.load" = "Load";
 "custom_controls.control_menu.make_default" = "Make default";
 "custom_controls.control_menu.safe_area" = "Safe area";
@@ -82,6 +83,7 @@
 "launcher.wait_jit_trollstore.message" = "If you still see this message, please enable URL Scheme in TrollStore.";
 
 "login.error.username.outOfRange" = "Username must be at least 3 characters and a maximum of 16 characters";
+"login.error.username.invalid" = "Username can only contain letters, numbers and underscores";
 
 "login.alert.field.username" = "Username";
 

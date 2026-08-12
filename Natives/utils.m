@@ -71,6 +71,45 @@ void openLink(UIViewController* sender, NSURL* link) {
     }
 }
 
+BOOL isSafePathComponent(NSString *name) {
+    if (![name isKindOfClass:NSString.class]) {
+        return NO;
+    }
+    if (name.length == 0 || [name isEqualToString:@"."] || [name isEqualToString:@".."]) {
+        return NO;
+    }
+    NSRange separator = [name rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"/\\:"]];
+    return separator.location == NSNotFound && ![name hasPrefix:@"~"];
+}
+
+BOOL isSecureDownloadURL(NSString *url) {
+    if (![url isKindOfClass:NSString.class]) {
+        return NO;
+    }
+    NSURLComponents *components = [NSURLComponents componentsWithString:url];
+    return [components.scheme.lowercaseString isEqualToString:@"https"] && components.host.length > 0;
+}
+
+NSString* safePathInDirectory(NSString *directory, NSString *relativePath) {
+    if (![relativePath isKindOfClass:NSString.class]) {
+        return nil;
+    }
+    if (relativePath.length == 0 || relativePath.isAbsolutePath || [relativePath hasPrefix:@"~"]) {
+        return nil;
+    }
+    for (NSString *component in relativePath.pathComponents) {
+        if ([component isEqualToString:@".."]) {
+            return nil;
+        }
+    }
+    NSString *root = directory.stringByStandardizingPath;
+    NSString *resolved = [directory stringByAppendingPathComponent:relativePath].stringByStandardizingPath;
+    if (![resolved hasPrefix:[root stringByAppendingString:@"/"]]) {
+        return nil;
+    }
+    return resolved;
+}
+
 NSMutableDictionary* parseJSONFromFile(NSString *path) {
     NSError *error;
 
