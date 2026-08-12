@@ -70,7 +70,7 @@ static WFWorkflowProgressView* currentProgressView;
     self.selectedRuntimes = getPrefObject(@"java.java_homes");
 
     NSString *internalPath = [NSString stringWithFormat:@"%@/java_runtimes", NSBundle.mainBundle.bundlePath];
-    NSString *externalPath = [NSString stringWithFormat:@"%s/java_runtimes", getenv("POJAV_HOME")];
+    NSString *externalPath = PLHomePath(@"java_runtimes");
     [self listJREInPath:internalPath markInternal:YES];
     [self listJREInPath:externalPath markInternal:NO];
 
@@ -343,26 +343,18 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
     if (editingStyle != UITableViewCellEditingStyleDelete) return;
 
     UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:indexPath];
-    NSString *title = localize(@"preference.title.confirm", nil);
     NSString *message = [NSString stringWithFormat:localize(@"preference.title.confirm.delete_runtime", nil), cell.textLabel.text];
-    UIAlertController *confirmAlert = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleActionSheet];
-    confirmAlert.popoverPresentationController.sourceView = cell;
-    confirmAlert.popoverPresentationController.sourceRect = cell.bounds;
-    UIAlertAction *ok = [UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDestructive handler:^(UIAlertAction * _Nonnull action) {
+    showConfirmActionSheet(self, cell, localize(@"preference.title.confirm", nil), message, YES, ^{
         NSError *error;
-        NSString *directory = [NSString stringWithFormat:@"%s/java_runtimes/%@", getenv("POJAV_HOME"), cell.textLabel.text];
+        NSString *directory = PLHomePath([NSString stringWithFormat:@"java_runtimes/%@", cell.textLabel.text]);
         [NSFileManager.defaultManager removeItemAtPath:directory error:&error];
         if(!error) {
             [self removeRuntimeAtIndexPath:indexPath];
             [self.tableView reloadData];
         } else {
-            showDialog(localize(@"Error", nil), error.localizedDescription);
+            showErrorDialog(error);
         }
-    }];
-    UIAlertAction *cancel = [UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil];
-    [confirmAlert addAction:cancel];
-    [confirmAlert addAction:ok];
-    [self presentViewController:confirmAlert animated:YES completion:nil];
+    });
 }
 
 - (UITableViewCellEditingStyle)tableView:(UITableView *)tableView editingStyleForRowAtIndexPath:(NSIndexPath *)indexPath
@@ -443,15 +435,8 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
 }
 
 - (void)listJREInPath:(NSString *)path markInternal:(BOOL)markInternal {
-    NSFileManager *fm = NSFileManager.defaultManager;
-    NSArray *files = [fm contentsOfDirectoryAtPath:path error:nil];
-    BOOL isDir;
-    for (NSString *file in files) {
-        NSString *rtPath = [path stringByAppendingPathComponent:file];
-        [fm fileExistsAtPath:rtPath isDirectory:&isDir];
-        if (isDir) {
-            [self addRuntimePath:rtPath markInternal:markInternal];
-        }
+    for (NSString *file in listSubdirectoriesAtPath(path)) {
+        [self addRuntimePath:[path stringByAppendingPathComponent:file] markInternal:markInternal];
     }
 }
 

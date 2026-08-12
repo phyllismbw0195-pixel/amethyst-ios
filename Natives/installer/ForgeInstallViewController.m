@@ -825,7 +825,7 @@
             if (error) {
                 if (error.code != NSURLErrorCancelled) {
                     NSDebugLog(@"Error: %@", error);
-                    showDialog(localize(@"Error", nil), error.localizedDescription);
+                    showErrorDialog(error);
                 }
                 [self switchToReadyState];
                 return;

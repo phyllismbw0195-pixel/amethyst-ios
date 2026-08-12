@@ -27,16 +27,9 @@
     }
 
     // List accounts
-    NSString *listPath = [NSString stringWithFormat:@"%s/accounts", getenv("POJAV_HOME")];
-    NSFileManager *fm = [NSFileManager defaultManager];
-    NSArray *files = [fm contentsOfDirectoryAtPath:listPath error:nil];
-    for(NSString *file in files) {
-        NSString *path = [listPath stringByAppendingPathComponent:file];
-        BOOL isDir = NO;
-        [fm fileExistsAtPath:path isDirectory:(&isDir)];
-        if(!isDir && [file hasSuffix:@".json"]) {
-            [self.accountList addObject:parseJSONFromFile(path)];
-        }
+    NSString *listPath = PLHomePath(@"accounts");
+    for(NSString *file in listJSONFilesAtPath(listPath, NO)) {
+        [self.accountList addObject:parseJSONFromFile([listPath stringByAppendingPathComponent:file])];
     }
 
     [self.tableView setSeparatorStyle:UITableViewCellSeparatorStyleSingleLine];
@@ -108,7 +101,7 @@
 
         NSString *str = self.accountList[indexPath.row][@"username"];
         NSFileManager *fm = [NSFileManager defaultManager];
-        NSString *path = [NSString stringWithFormat:@"%s/accounts/%@.json", getenv("POJAV_HOME"), str];
+        NSString *path = PLHomePath([NSString stringWithFormat:@"accounts/%@.json", str]);
         if (self.whenDelete != nil) {
             self.whenDelete(str);
         }
@@ -204,7 +197,7 @@
     {
         if (callbackURL == nil) {
             if (error.code != ASWebAuthenticationSessionErrorCodeCanceledLogin) {
-                showDialog(localize(@"Error", nil), error.localizedDescription);
+                showErrorDialog(error);
             }
             return;
         }

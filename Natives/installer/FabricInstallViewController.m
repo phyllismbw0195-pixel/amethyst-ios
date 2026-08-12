@@ -119,7 +119,7 @@
         if (!errorShown) {
             errorShown = YES;
             NSDebugLog(@"Error: %@", error);
-            showDialog(localize(@"Error", nil), error.localizedDescription);
+            showErrorDialog(error);
             [self actionClose];
         }
     };
@@ -152,11 +152,11 @@
     [manager GET:path parameters:nil headers:nil progress:nil  success:^(NSURLSessionTask *task, NSDictionary *response) {
         sender.enabled = YES;
 
-        NSString *jsonPath = [NSString stringWithFormat:@"%1$s/versions/%2$@/%2$@.json", getenv("POJAV_GAME_DIR"), response[@"id"]];
+        NSString *jsonPath = PLVersionManifestPath(response[@"id"]);
         [NSFileManager.defaultManager createDirectoryAtPath:jsonPath.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
         NSError *error = saveJSONToFile(response, jsonPath);
         if (error) {
-            showDialog(localize(@"Error", nil), error.localizedDescription);
+            showErrorDialog(error);
         } else {
             [localVersionList addObject:@{
                 @"id": response[@"id"],
@@ -173,7 +173,7 @@
     } failure:^(NSURLSessionTask *operation, NSError *error) {
         sender.enabled = YES;
         NSDebugLog(@"Error: %@", error);
-        showDialog(localize(@"Error", nil), error.localizedDescription);
+        showErrorDialog(error);
     }];
 }
 

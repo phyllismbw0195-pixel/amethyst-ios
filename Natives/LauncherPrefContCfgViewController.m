@@ -61,7 +61,7 @@ typedef void(^CreateView)(UITableViewCell *, NSString *, NSDictionary *);
 }
 
 - (void)loadGamepadConfigurationFile {
-    NSString *gamepadPath = [NSString stringWithFormat:@"%s/controlmap/gamepads/%@", getenv("POJAV_HOME"), getPrefObject(@"control.default_gamepad_ctrl")];
+    NSString *gamepadPath = PLHomePath([NSString stringWithFormat:@"controlmap/gamepads/%@", getPrefObject(@"control.default_gamepad_ctrl")]);
     self.currentMappings = parseJSONFromFile(gamepadPath);
     self.currentFileName = [getPrefObject(@"control.default_ctrl") stringByDeletingPathExtension];
     NSPredicate *filterPredicate = [NSPredicate predicateWithBlock:^BOOL(id obj, NSDictionary *dict) {
@@ -234,18 +234,12 @@ typedef void(^CreateView)(UITableViewCell *, NSString *, NSDictionary *);
 }
 
 - (void)actionOpenFilePicker:(void (^)(NSString *name))handler {
-    FileListViewController *vc = [[FileListViewController alloc] init];
-    vc.listPath = [NSString stringWithFormat:@"%s/controlmap/gamepads", getenv("POJAV_HOME")];
-    
-    vc.whenItemSelected = handler;
-    vc.modalPresentationStyle = UIModalPresentationPopover;
-    vc.preferredContentSize = CGSizeMake(350, 250);
-
-    UIPopoverPresentationController *popoverController = [vc popoverPresentationController];
-    popoverController.sourceView = self.tableView;
-    popoverController.sourceRect = [self.tableView rectForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
-    popoverController.delegate = self;
-    [self presentViewController:vc animated:YES completion:nil];
+    [FileListViewController presentFromViewController:self
+        listPath:PLHomePath(@"controlmap/gamepads")
+        sourceView:self.tableView
+        sourceRect:[self.tableView rectForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]]
+        delegate:self
+        itemSelected:handler];
 }
 
 - (void)actionMenuLoad {
@@ -260,43 +254,25 @@ typedef void(^CreateView)(UITableViewCell *, NSString *, NSDictionary *);
 }
 
 - (void)actionMenuSaveWithExit:(BOOL)exit {
-    UIAlertController *controller = [UIAlertController alertControllerWithTitle:localize(@"custom_controls.control_menu.save", nil)
-        message:exit?localize(@"custom_controls.control_menu.exit.warn", nil):@""
-        preferredStyle:UIAlertControllerStyleAlert];
-    [controller addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-        textField.placeholder = @"Name";
-        textField.text = self.currentFileName;
-        textField.clearButtonMode = UITextFieldViewModeWhileEditing;
-        textField.borderStyle = UITextBorderStyleRoundedRect;
-    }];
-    [controller addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        NSArray *textFields = controller.textFields;
-        UITextField *field = textFields[0];
-        NSError *error;
-        NSData *jsonData = [NSJSONSerialization dataWithJSONObject:self.currentMappings options:NSJSONWritingPrettyPrinted error:&error];
-        if (jsonData == nil) {
-            showDialog(localize(@"custom_controls.control_menu.save.error.json", nil), error.localizedDescription);
-            return;
-        }
-        BOOL success = [jsonData writeToFile:[NSString stringWithFormat:@"%s/controlmap/gamepads/%@.json", getenv("POJAV_HOME"), field.text] options:NSDataWritingAtomic error:&error];
-        if (!success) {
-            showDialog(localize(@"custom_controls.control_menu.save.error.write", nil), error.localizedDescription);
-            return;
-        }
-
-        if (exit) {
-            [self dismissModalViewController];
-        }
-
-        setPrefObject(@"control.default_gamepad_ctrl", [NSString stringWithFormat:@"%@.json", field.text]);
-    }]];
+    void(^discardHandler)(void) = nil;
     if (exit) {
-        [controller addAction:[UIAlertAction actionWithTitle:localize(@"custom_controls.control_menu.discard_changes", nil) style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        discardHandler = ^{
             [self dismissModalViewController];
-        }]];
+        };
     }
-    [controller addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:controller animated:YES completion:nil];
+    showSaveFileDialog(self, self.currentFileName,
+        exit?localize(@"custom_controls.control_menu.exit.warn", nil):@"",
+        ^(NSString *name) {
+            if (!writeJSONToFileWithErrorDialog(self.currentMappings, PLHomePath([NSString stringWithFormat:@"controlmap/gamepads/%@.json", name]))) {
+                return;
+            }
+
+            if (exit) {
+                [self dismissModalViewController];
+            }
+
+            setPrefObject(@"control.default_gamepad_ctrl", [NSString stringWithFormat:@"%@.json", name]);
+        }, discardHandler);
 }
 
 - (void)actionMenuSave {
@@ -304,7 +280,7 @@ typedef void(^CreateView)(UITableViewCell *, NSString *, NSDictionary *);
 }
 
 - (void)exitButtonSelector {
-    NSString *gamepadPath = [NSString stringWithFormat:@"%s/controlmap/gamepads/%@", getenv("POJAV_HOME"), getPrefObject(@"control.default_gamepad_ctrl")];
+    NSString *gamepadPath = PLHomePath([NSString stringWithFormat:@"controlmap/gamepads/%@", getPrefObject(@"control.default_gamepad_ctrl")]);
     if([self.currentMappings isEqualToDictionary:parseJSONFromFile(gamepadPath)]) {
         [self dismissModalViewController];
     } else {

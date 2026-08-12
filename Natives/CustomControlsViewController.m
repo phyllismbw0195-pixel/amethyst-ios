@@ -260,44 +260,26 @@
 }
 
 - (void)actionMenuSaveWithExit:(BOOL)exit {
-    UIAlertController *controller = [UIAlertController alertControllerWithTitle: localize(@"custom_controls.control_menu.save", nil)
-        message:exit?localize(@"custom_controls.control_menu.exit.warn", nil):@""
-        preferredStyle:UIAlertControllerStyleAlert];
-    [controller addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-        textField.placeholder = @"Name";
-        textField.text = self.currentFileName;
-        textField.clearButtonMode = UITextFieldViewModeWhileEditing;
-        textField.borderStyle = UITextBorderStyleRoundedRect;
-    }];
-    [controller addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        NSArray *textFields = controller.textFields;
-        UITextField *field = textFields[0];
-        NSError *error;
-        NSData *jsonData = [NSJSONSerialization dataWithJSONObject:self.ctrlView.layoutDictionary options:NSJSONWritingPrettyPrinted error:&error];
-        if (jsonData == nil) {
-            showDialog(localize(@"custom_controls.control_menu.save.error.json", nil), error.localizedDescription);
-            return;
-        }
-        BOOL success = [jsonData writeToFile:[NSString stringWithFormat:@"%s/controlmap/%@.json", getenv("POJAV_HOME"), field.text] options:NSDataWritingAtomic error:&error];
-        if (!success) {
-            showDialog(localize(@"custom_controls.control_menu.save.error.write", nil), error.localizedDescription);
-            return;
-        }
-
-        if (exit) {
-            [self dismissViewControllerAnimated:!isInGame completion:nil];
-        }
-
-        self.currentFileName = field.text;
-        [self.undoManager removeAllActions];
-    }]];
+    void(^discardHandler)(void) = nil;
     if (exit) {
-        [controller addAction:[UIAlertAction actionWithTitle:localize(@"custom_controls.control_menu.discard_changes", nil) style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        discardHandler = ^{
             [self dismissViewControllerAnimated:!isInGame completion:nil];
-        }]];
+        };
     }
-    [controller addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:controller animated:YES completion:nil];
+    showSaveFileDialog(self, self.currentFileName,
+        exit?localize(@"custom_controls.control_menu.exit.warn", nil):@"",
+        ^(NSString *name) {
+            if (!writeJSONToFileWithErrorDialog(self.ctrlView.layoutDictionary, PLHomePath([NSString stringWithFormat:@"controlmap/%@.json", name]))) {
+                return;
+            }
+
+            if (exit) {
+                [self dismissViewControllerAnimated:!isInGame completion:nil];
+            }
+
+            self.currentFileName = name;
+            [self.undoManager removeAllActions];
+        }, discardHandler);
 }
 
 - (void)actionMenuSave {
@@ -305,18 +287,12 @@
 }
 
 - (void)actionOpenFilePicker:(void (^)(NSString *name))handler {
-    FileListViewController *vc = [[FileListViewController alloc] init];
-    vc.listPath = [NSString stringWithFormat:@"%s/controlmap", getenv("POJAV_HOME")];
-    vc.whenItemSelected = handler;
-    vc.modalPresentationStyle = UIModalPresentationPopover;
-    vc.preferredContentSize = CGSizeMake(350, 250);
-
-    UIPopoverPresentationController *popoverController = [vc popoverPresentationController];
-    popoverController.sourceView = self.view;
-    popoverController.sourceRect = self.selectedPoint;
-    popoverController.permittedArrowDirections = UIPopoverArrowDirectionAny;
-    popoverController.delegate = self;
-    [self presentViewController:vc animated:YES completion:nil];
+    [FileListViewController presentFromViewController:self
+        listPath:PLHomePath(@"controlmap")
+        sourceView:self.view
+        sourceRect:self.selectedPoint
+        delegate:self
+        itemSelected:handler];
 }
 
 - (void)actionMenuLoad {

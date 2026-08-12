@@ -103,6 +103,46 @@ NSError* saveJSONToFile(NSDictionary *dict, NSString *path) {
     return nil;
 }
 
+NSString* PLHomePath(NSString *relativePath) {
+    NSString *home = @(getenv("POJAV_HOME"));
+    return relativePath.length == 0 ? home : [home stringByAppendingPathComponent:relativePath];
+}
+
+NSString* PLGameDirPath(NSString *relativePath) {
+    NSString *gameDir = @(getenv("POJAV_GAME_DIR"));
+    return relativePath.length == 0 ? gameDir : [gameDir stringByAppendingPathComponent:relativePath];
+}
+
+NSString* PLVersionManifestPath(NSString *versionId) {
+    return PLGameDirPath([NSString stringWithFormat:@"versions/%1$@/%1$@.json", versionId]);
+}
+
+NSMutableArray<NSString *>* listJSONFilesAtPath(NSString *path, BOOL stripExtension) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSMutableArray<NSString *> *result = [NSMutableArray array];
+    for (NSString *file in [fm contentsOfDirectoryAtPath:path error:nil]) {
+        BOOL isDir = NO;
+        [fm fileExistsAtPath:[path stringByAppendingPathComponent:file] isDirectory:&isDir];
+        if (!isDir && [file hasSuffix:@".json"]) {
+            [result addObject:stripExtension ? file.stringByDeletingPathExtension : file];
+        }
+    }
+    return result;
+}
+
+NSMutableArray<NSString *>* listSubdirectoriesAtPath(NSString *path) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSMutableArray<NSString *> *result = [NSMutableArray array];
+    for (NSString *file in [fm contentsOfDirectoryAtPath:path error:nil]) {
+        BOOL isDir = NO;
+        [fm fileExistsAtPath:[path stringByAppendingPathComponent:file] isDirectory:&isDir];
+        if (isDir) {
+            [result addObject:file];
+        }
+    }
+    return result;
+}
+
 NSString* localize(NSString* key, NSString* comment) {
     NSString *value = NSLocalizedString(key, nil);
     if (![NSLocale.preferredLanguages[0] isEqualToString:@"en"] && [value isEqualToString:key]) {
